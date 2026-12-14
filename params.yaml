@@ -1,11 +1,12 @@
-data:
+prepare:
   test_size: 0.2
   random_state: 42
 
-model:
+train:
   C: 1.0
   max_iter: 1000
+  random_state: 42
 
 mlflow:
   tracking_uri: sqlite:///mlflow.db
-  experiment_name: TP1_Baseline
+  experiment_name: TP2_Pipeline_DVC

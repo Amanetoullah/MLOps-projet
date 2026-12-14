@@ -1,8 +1,11 @@
+# Environnement Python
 .venv/
 __pycache__/
 *.pyc
+
+# MLflow (base locale et artefacts)
 mlflow.db
 mlruns/
 mlartifacts/
-models/
-data/
+
+# Les donnees et modeles sont geres par DVC (voir dvc.yaml / dvc.lock)

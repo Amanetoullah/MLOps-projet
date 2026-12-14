@@ -1,77 +1,44 @@
-"""Entraînement du modèle de référence avec suivi MLflow.
+"""Etape 2 du pipeline : entrainement du modele.
 
-Usage (depuis la racine du projet) : python -m src.train
+Entrees : data/processed/train.csv + params.yaml (section train)
+Sortie  : models/model.joblib
 """
-import json
 from pathlib import Path
 
 import joblib
-import mlflow
-import mlflow.sklearn
+import pandas as pd
 import yaml
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.data import load_data, split_data
+MODEL_PATH = Path("models/model.joblib")
 
 
-def main():
-    with open("config.yaml", encoding="utf-8") as f:
-        cfg = yaml.safe_load(f)
-
-    mlflow.set_tracking_uri(cfg["mlflow"]["tracking_uri"])
-    mlflow.set_experiment(cfg["mlflow"]["experiment_name"])
-
-    df = load_data()
-    X_train, X_test, y_train, y_test = split_data(
-        df, cfg["data"]["test_size"], cfg["data"]["random_state"]
-    )
-
-    model = Pipeline([
+def build_model(C: float, max_iter: int, random_state: int) -> Pipeline:
+    """Normalisation + regression logistique (le scaler est ajuste sur train seulement)."""
+    return Pipeline([
         ("scaler", StandardScaler()),
         ("classifier", LogisticRegression(
-            C=cfg["model"]["C"],
-            max_iter=cfg["model"]["max_iter"],
-            random_state=cfg["data"]["random_state"],
+            C=C, max_iter=max_iter, random_state=random_state
         )),
     ])
 
-    with mlflow.start_run():
-        model.fit(X_train, y_train)
-        pred = model.predict(X_test)
 
-        metrics = {
-            "accuracy": accuracy_score(y_test, pred),
-            "precision": precision_score(y_test, pred),
-            "recall": recall_score(y_test, pred),
-            "f1_score": f1_score(y_test, pred),
-        }
+def main():
+    with open("params.yaml", encoding="utf-8") as f:
+        params = yaml.safe_load(f)["train"]
 
-        # 1. Paramètres
-        mlflow.log_params({
-            "model_type": "LogisticRegression",
-            "C": cfg["model"]["C"],
-            "max_iter": cfg["model"]["max_iter"],
-            "test_size": cfg["data"]["test_size"],
-            "random_state": cfg["data"]["random_state"],
-        })
-        # 2. Métriques
-        mlflow.log_metrics(metrics)
+    df = pd.read_csv("data/processed/train.csv")
+    X = df.drop(columns=["target"])
+    y = df["target"]
 
-        # 3. Artefacts : modèle, métriques, configuration
-        Path("models").mkdir(exist_ok=True)
-        Path("reports").mkdir(exist_ok=True)
-        joblib.dump(model, "models/model.joblib")
-        with open("reports/metrics.json", "w", encoding="utf-8") as f:
-            json.dump(metrics, f, indent=4)
+    model = build_model(params["C"], params["max_iter"], params["random_state"])
+    model.fit(X, y)
 
-        mlflow.log_artifact("reports/metrics.json")
-        mlflow.log_artifact("config.yaml")
-        mlflow.sklearn.log_model(model, "model")
-
-        print("Métriques :", metrics)
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, MODEL_PATH)
+    print(f"Entrainement termine (C={params['C']}) : modele sauvegarde dans {MODEL_PATH}.")
 
 
 if __name__ == "__main__":
