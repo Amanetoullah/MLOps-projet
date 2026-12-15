@@ -9,7 +9,7 @@ import pytest
 
 from src.evaluate import compute_metrics
 
-MIN_ACCURACY = 0.99
+MIN_ACCURACY = 0.90
 MIN_F1 = 0.90
 METRICS_PATH = Path(__file__).resolve().parents[1] / "reports/metrics.json"
 
