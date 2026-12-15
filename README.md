@@ -10,6 +10,7 @@ Le projet évolue à chaque TP :
 |----|---------|
 | TP1 | Structure du projet, modèle de référence, suivi des expériences avec **MLflow** |
 | TP2 | Pipeline reproductible en 3 étapes orchestré par **DVC** |
+| TP3 | Tests automatisés (**pytest**) et intégration continue (**GitHub Actions**) |
 
 ## Structure
 ```
@@ -25,7 +26,10 @@ MLOps-projet/
 ├── data/raw/            # données brutes          (générées, suivies par DVC)
 ├── data/processed/      # train.csv / test.csv    (générés, suivis par DVC)
 ├── models/              # model.joblib            (généré, suivi par DVC)
-└── reports/metrics.json # métriques (versionnées dans Git)
+├── reports/metrics.json # métriques (versionnées dans Git)
+├── pytest.ini           # configuration de pytest
+├── tests/               # tests automatisés (TP3)
+└── .github/workflows/ml-tests.yml  # CI GitHub Actions
 ```
 
 ## Le pipeline
@@ -101,3 +105,25 @@ changé : DVC compare les empreintes (hash) de ses dépendances et la considère
 - Paramètres centralisés dans `params.yaml`, jamais écrits en dur dans le code.
 - Dépendances figées dans `requirements.txt`.
 - Code et métadonnées versionnés par Git ; données et modèle suivis par DVC.
+
+## Tests automatisés et CI (TP3)
+```cmd
+dvc repro
+pytest
+```
+Les tests de données, de modèle et de performance lisent les sorties du pipeline :
+il faut donc lancer `dvc repro` avant `pytest`.
+
+| Fichier | Niveau | Ce qui est vérifié |
+|---------|--------|--------------------|
+| `tests/test_prepare.py` | Unitaire | split (tailles, stratification, pas de recouvrement, reproductible), `build_model`, `compute_metrics` |
+| `tests/test_data.py` | Données | 569 × 31, cible binaire, aucune valeur manquante, pas de doublon, pas de fuite train/test |
+| `tests/test_model.py` | Modèle + intégration | prédictions 0/1, probabilités valides, 30 variables, déterminisme, chaîne préparer → entraîner → prédire |
+| `tests/test_performance.py` | Performance | **accuracy ≥ 0.90**, **F1 ≥ 0.90**, meilleur que la classe majoritaire, `metrics.json` cohérent |
+
+Résultat local : **25 tests réussis**.
+
+**Intégration continue** : à chaque `push` ou `pull request` vers `main`,
+le workflow `.github/workflows/ml-tests.yml` s'exécute sur Ubuntu (Python 3.11) :
+installation de `requirements.txt` → `dvc repro` → `pytest -v`.
+Si un test échoue, le workflow devient rouge et la Pull Request ne doit pas être fusionnée.
