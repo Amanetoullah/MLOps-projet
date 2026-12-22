@@ -1,0 +1,53 @@
+services:
+  # Serveur MLflow : Model Registry + artefacts.
+  # Il reutilise le stockage du TP4 (../mlflow_store) : c'est le MEME registre
+  # que celui ou le modele a ete enregistre, valide et promu.
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.1
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlflow_store/mlflow.db
+      --artifacts-destination /mlflow_store/artifacts
+      --allowed-hosts "mlflow:5000,localhost:5000,127.0.0.1:5000"
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../mlflow_store:/mlflow_store
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  # API d'inference : charge models:/BreastCancerClassifier@champion au demarrage
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Dans le reseau Compose, le service MLflow est joignable par son nom
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # TP6 : Prometheus collecte /metrics de l'API toutes les 5 s et evalue les alertes
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - api
+
+volumes:
+  prometheus_data:
