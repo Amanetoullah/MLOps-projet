@@ -9,3 +9,9 @@ mlruns/
 mlartifacts/
 
 # Les donnees et modeles sont geres par DVC (voir dvc.yaml / dvc.lock)
+
+# Stockage du serveur MLflow partage (TP4 a TP7) : base + artefacts
+mlflow_store/
+
+# Secrets / configuration locale (seul .env.example est versionne)
+.env
