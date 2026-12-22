@@ -1,0 +1,48 @@
+# TP6 - Regles d'alerte Prometheus (onglet "Alerts" de http://localhost:9090)
+# Seuils pedagogiques repris du cours 9 : P95 < 500 ms, taux d'erreur < 5 %.
+groups:
+  - name: ml-inference-api
+    rules:
+      - alert: ApiIndisponible
+        expr: up{job="ml-inference-api"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "L'API ne repond plus a Prometheus"
+          action: "docker compose ps / logs api, redemarrer le service"
+
+      - alert: ModeleNonCharge
+        expr: model_loaded == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "L'API tourne mais le modele champion n'est pas charge (HTTP 503)"
+          action: "Verifier le serveur MLflow et l'alias champion"
+
+      - alert: LatenceP95Elevee
+        expr: histogram_quantile(0.95, sum by (le) (rate(api_request_duration_seconds_bucket{endpoint="/predict"}[1m]))) > 0.5
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Latence P95 de /predict superieure a 500 ms"
+          action: "Investiguer la charge (CPU, memoire) et les logs"
+
+      - alert: TauxErreurEleve
+        expr: |
+          sum(rate(api_requests_total{endpoint="/predict", status=~"4..|5.."}[1m]))
+            / sum(rate(api_requests_total{endpoint="/predict"}[1m])) > 0.05
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Plus de 5 % des requetes /predict sont en erreur"
+          action: "Examiner les logs : entrees invalides (422) ou erreurs serveur (5xx)"
+
+      - alert: ConfianceEnBaisse
+        expr: |
+          sum(rate(model_prediction_confidence_bucket{le="0.9"}[5m]))
+            / sum(rate(model_prediction_confidence_count[5m])) > 0.20
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Plus de 20 % des predictions ont une confiance < 0.9 (derive possible)"
+          action: "Lancer le test de derive (monitoring/drift_detection.py)"

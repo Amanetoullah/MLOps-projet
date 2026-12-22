@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s        # Prometheus lit /metrics toutes les 5 secondes
+  evaluation_interval: 5s    # frequence d'evaluation des regles d'alerte
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  - job_name: "ml-inference-api"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "api:8000"       # nom du service dans le reseau Docker Compose
