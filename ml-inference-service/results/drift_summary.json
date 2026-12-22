@@ -1,0 +1,18 @@
+{
+  "stable": {
+    "variables_en_derive": 0,
+    "part_variables_en_derive": 0.0,
+    "alerte_derive": false,
+    "accuracy": 0.9825,
+    "f1_score": 0.9861,
+    "part_predite_maligne": 0.368
+  },
+  "derive": {
+    "variables_en_derive": 11,
+    "part_variables_en_derive": 0.367,
+    "alerte_derive": true,
+    "accuracy": 0.8246,
+    "f1_score": 0.8387,
+    "part_predite_maligne": 0.544
+  }
+}
